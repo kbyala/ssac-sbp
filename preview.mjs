@@ -3,9 +3,10 @@ import fs from 'node:fs';
 import {createBackend} from './tests/gas-harness.mjs';
 const backend=createBackend();
 const methods=new Set(['login','logout','registerMember','listMembers','reviewMember']);
-const html=fs.readFileSync(new URL('./Index.html',import.meta.url));
+const html=fs.readFileSync(new URL('./Index.html',import.meta.url),'utf8').replace('</head>','<script>window.SSAC_DEMO=true;</script></head>');
 http.createServer(async(req,res)=>{
  res.setHeader('Cache-Control','no-store');res.setHeader('X-Content-Type-Options','nosniff');
+ if(req.method==='GET'&&['/docs/','/docs/config.js'].includes(req.url)){res.setHeader('Content-Type',req.url.endsWith('.js')?'application/javascript':'text/html; charset=utf-8');return res.end(fs.readFileSync(new URL(req.url.endsWith('.js')?'./docs/config.js':'./docs/index.html',import.meta.url)))}
  if(req.method==='GET'&&req.url==='/'){res.setHeader('Content-Type','text/html; charset=utf-8');return res.end(html)}
  if(req.method==='POST'&&req.url.startsWith('/api/')){
   res.setHeader('Content-Type','application/json; charset=utf-8');

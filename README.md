@@ -16,23 +16,45 @@ https://docs.google.com/spreadsheets/d/1Af8RyUS4J7CFW7a2JiuVXU-42cX9u2JpHltSiFEN
 
 ระบบสร้างแท็บ `สมาชิก` เมื่อเรียก `setup` โดยคงแท็บเดิมไว้ ไม่เปลี่ยนสิทธิ์การแชร์ชีต ไม่ต้องเปิดชีตเป็นสาธารณะ โฟลเดอร์ `profile` ยังไม่ถูกแก้ไข เพราะแบบฟอร์มต้นฉบับไม่ได้กำหนดช่องอัปโหลดภาพ
 
-## เปิดใช้งานจริงด้วย Google Apps Script
-ต้องทำในบัญชี Google ที่มีสิทธิ์แก้ไขชีตข้างต้น การเชื่อม Google Drive ในแชตไม่ได้ให้สิทธิ์ deploy Apps Script อัตโนมัติ
+## โครงสร้างระบบ
+
+**GitHub Pages (หน้าเว็บ)** → **Google Apps Script (API)** → **Google Sheets (ฐานข้อมูล)**
+
+หน้าเว็บจริงอยู่ในโฟลเดอร์ `docs/` ของ repository หลังบ้านก็เป็นส่วนหนึ่งของหน้าเว็บนี้ แต่ทุกคำสั่งอ่านข้อมูลและอนุมัติต้องส่งเซสชันให้ Apps Script ตรวจสอบ รหัสผ่านไม่อยู่ในไฟล์ของ GitHub Pages
+
+## ขั้นตอนที่ 1: เผยแพร่ API จากบัญชี Google ของคุณ
 
 1. เปิดชีต `member` เลือก **ส่วนขยาย → Apps Script**
-2. แทนที่เนื้อหา `Code.gs` ด้วยไฟล์ [Code.gs](Code.gs) ใน repository นี้
-3. กด **+ → HTML** ตั้งชื่อ `Index` แล้ววางเนื้อหาจาก [Index.html](Index.html)
-4. ใน **Project Settings** เปิด **Show appsscript.json manifest file in editor** แล้วแทนที่ไฟล์ manifest ด้วย [appsscript.json](appsscript.json)
-5. บันทึก แล้วเลือกฟังก์ชัน `setup` กด **Run** และอนุญาตการเข้าถึงชีตของคุณ ตรวจว่ามีแท็บ `สมาชิก` พร้อมหัวตาราง
-6. เลือก **Deploy → New deployment → Web app**
+2. แทนที่เนื้อหา `Code.gs` ด้วยไฟล์ [Code.gs](Code.gs) เวอร์ชันล่าสุดใน repository นี้ **ไม่ต้องเพิ่มไฟล์ HTML ใน Apps Script**
+3. ใน **Project Settings** เปิด **Show appsscript.json manifest file in editor** แล้วแทนที่ manifest ด้วย [appsscript.json](appsscript.json)
+4. บันทึก เลือกฟังก์ชัน `setup` กด **Run** และอนุญาตการเข้าถึงชีตของคุณ ตรวจว่ามีแท็บ `สมาชิก` พร้อมหัวตาราง
+5. เลือก **Deploy → New deployment → Web app**
    - **Execute as:** Me (บัญชีเจ้าของชีต)
-   - **Who has access:** Anyone หากต้องการให้สมาชิกสมัครโดยไม่ลงชื่อเข้า Google (ขึ้นอยู่กับนโยบายบัญชี Workspace)
-7. กด **Deploy** แล้วคัดลอก URL ลงท้าย `/exec` ส่งให้สมาชิก
-8. เปิด URL นี้ ทดสอบสมัคร 1 รายการ ตรวจว่าข้อมูลปรากฏในแท็บ `สมาชิก` แล้วเปิด **สำหรับผู้ดูแล** เข้าสู่ระบบด้วย `123456` และทดลองอนุมัติ
+   - **Who has access:** Anyone เพื่อให้หน้า GitHub Pages เรียก API ได้โดยไม่ต้องลงชื่อเข้า Google หากองค์กรไม่อนุญาตตัวเลือกนี้ ต้องให้ผู้ดูแล Google Workspace เปิดสิทธิ์ก่อน
+6. กด **Deploy** แล้วคัดลอก URL ลงท้าย `/exec` เปิด URL เพื่อตรวจว่าแสดง JSON `{"ok":true,"service":"SSAC membership API"}`
+7. ส่ง URL `/exec` ให้ผู้พัฒนาหรือวางใน `apiUrl` ของ [docs/config.js](docs/config.js) แล้ว commit ขึ้น GitHub **อย่าใส่ URL ของชีตในช่องนี้**
 
-เมื่อแก้โค้ด ให้ **Deploy → Manage deployments → Edit → New version → Deploy** เพื่ออัปเดต URL เดิม
+เมื่อแก้ `Code.gs` ให้ **Deploy → Manage deployments → Edit → New version → Deploy** เพื่ออัปเดต API URL เดิม
+
+## ขั้นตอนที่ 2: เปิด GitHub Pages
+
+ใน repository **Settings → Pages → Build and deployment**:
+- Source: **Deploy from a branch**
+- Branch: **main**
+- Folder: **/docs**
+- กด **Save** และรอ GitHub สร้างหน้าเว็บ ใช้ URL ที่ GitHub แสดงในหน้านี้
+
+หน้าเว็บที่ยังไม่ได้กำหนด `apiUrl` จะแสดง «อยู่ระหว่างเชื่อมต่อฐานข้อมูล» และปิดปุ่มสมัคร/เข้าสู่ระบบ ไม่แสดงการบันทึกสำเร็จหลอก ๆ
+
+## ตรวจการเชื่อมต่อจริงหลังเผยแพร่
+
+เปิดหน้า GitHub Pages สมัครรายการทดสอบ ตรวจว่าข้อมูลเข้าแท็บ `สมาชิก` จากนั้นเข้า **สำหรับผู้ดูแล** ด้วยรหัส `123456` แล้วอนุมัติ ตรวจว่าสถานะในชีตเปลี่ยนตาม อย่าส่งให้สมาชิกใช้งานจนทดสอบนี้ผ่าน
+
+หน้าเว็บใช้ `POST` แบบ `text/plain` และอ่าน JSON หลัง redirect ของ Google เพื่อไม่ต้องส่ง CORS preflight ไม่ใช้ `no-cors` เพราะจะตรวจไม่ได้ว่าบันทึกสำเร็จจริงหรือไม่ หากระบบตอบเป็นหน้าเข้าสู่ระบบแทน JSON ให้ตรวจว่า Web app เผยแพร่เป็น Anyone และใช้ URL `/exec` ถูกเวอร์ชัน
 
 รหัสผ่านเก็บเป็น SHA-256 hash ในโค้ดฝั่งเซิร์ฟเวอร์ ไม่อยู่ใน HTML และไม่ส่งให้ผู้สมัคร หากต้องการเปลี่ยนในภายหลัง ให้ตั้ง Script Property ชื่อ `ADMIN_PASSWORD_HASH` เป็น SHA-256 ของ `ssac-sbp-admin-v1:` ต่อด้วยรหัสผ่านใหม่ ข้อมูลสมาชิกเก็บเป็นข้อความ และใช้ Script Lock ป้องกันการเขียนทับเมื่อสมัครพร้อมกัน
+
+หลังแก้ `Index.html` ให้รัน `npm run build` แล้ว commit ทั้งต้นฉบับและ `docs/index.html` ส่วน `docs/config.js` จะไม่ถูกเขียนทับโดย build
 
 ## ทดลองในเครื่อง / Cloud
 ใช้ Node.js 20 ขึ้นไป:
@@ -50,13 +72,15 @@ npm test
 npm run test:e2e
 ```
 
-`npm test` ตรวจสมัคร/ข้อมูลซ้ำ/validation/สิทธิ์หลังบ้าน/การอนุมัติ/จำกัดการเดารหัสผ่าน โดยจำลองบริการ Apps Script การทดสอบนี้ไม่ยืนยันสิทธิ์ Google หรือการ deploy จริง ต้องทดสอบกับ URL `/exec` ตามขั้นตอนด้านบนด้วย
+`npm test` ตรวจสมัคร/ข้อมูลซ้ำ/validation/สิทธิ์หลังบ้าน/การอนุมัติ/จำกัดการเดารหัสผ่าน โดยจำลองบริการ Apps Script การทดสอบนี้ไม่ยืนยันสิทธิ์ Google หรือการ deploy จริง ต้องทดสอบจากหน้า GitHub Pages ที่เชื่อม URL `/exec` จริงตามขั้นตอนด้านบนด้วย
 
 E2E ใช้ Chromium ที่ `/usr/bin/chromium` หรือกำหนด `CHROMIUM_PATH` ให้ชี้ไปยังเบราว์เซอร์ที่ติดตั้ง
 
 ## ไฟล์
 - `Code.gs`: backend Google Apps Script และการเข้าถึงชีต
-- `Index.html`: frontend ทั้งฟอร์มและหลังบ้าน
+- `Index.html`: ต้นฉบับ frontend ทั้งฟอร์มและหลังบ้าน
+- `docs/index.html`: หน้า GitHub Pages ที่สร้างจากต้นฉบับด้วย `npm run build`
+- `docs/config.js`: URL ของ Apps Script API (ไม่เก็บรหัสผ่าน)
 - `appsscript.json`: manifest และ Google scope ที่จำเป็น
 - `preview.mjs`: เซิร์ฟเวอร์ทดลองเท่านั้น ห้ามใช้แทน backend production
 - `tests/`: unit และ browser tests

@@ -39,8 +39,20 @@ function buildFields(fields,target){$(target).innerHTML=fields.map(([key,label,t
 buildFields(personal,'personalFields');buildFields(work,'workFields');
 let token='',allMembers=[],selectedId='';
 const isGas=typeof google!=='undefined'&&google.script&&google.script.run;
-if(!isGas)$('demoBanner').classList.remove('hidden');
-function api(method,...args){if(isGas)return new Promise((resolve,reject)=>google.script.run.withSuccessHandler(resolve).withFailureHandler(reject)[method](...args));return fetch('/api/'+method,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(args)}).then(async r=>{const data=await r.json();if(!r.ok)throw new Error(data.error||'ไม่สามารถเชื่อมต่อระบบได้');return data;});}
+const demo=window.SSAC_DEMO===true;
+const apiUrl=window.SSAC_CONFIG?.apiUrl||'';
+const connected=isGas||demo||/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(apiUrl);
+if(demo)$('demoBanner').classList.remove('hidden');
+if(!connected){$('demoBanner').textContent='ระบบยังไม่เปิดรับสมัคร • อยู่ระหว่างเชื่อมต่อฐานข้อมูล Google Sheets';$('demoBanner').classList.remove('hidden');$('submitBtn').disabled=true;$('loginForm').querySelector('button').disabled=true;document.querySelector('.pill').textContent='เตรียมเปิดรับสมัคร';}
+async function api(method,...args){
+ if(isGas)return new Promise((resolve,reject)=>google.script.run.withSuccessHandler(resolve).withFailureHandler(reject)[method](...args));
+ if(!connected)throw new Error('ยังไม่ได้เชื่อมฐานข้อมูล กรุณาติดต่อผู้ดูแล');
+ let response;
+ try{response=await fetch(demo?'/api/'+method:apiUrl,{method:'POST',redirect:'follow',credentials:'omit',headers:{'Content-Type':demo?'application/json':'text/plain;charset=utf-8'},body:JSON.stringify(demo?args:{method,args})});}catch(e){throw new Error('เชื่อมต่อฐานข้อมูลไม่ได้ หากส่งใบสมัครแล้ว กรุณาติดต่อผู้ดูแลก่อนส่งซ้ำ');}
+ let result;try{result=await response.json();}catch(e){throw new Error('ฐานข้อมูลตอบกลับไม่ถูกต้อง กรุณาตรวจสอบการเผยแพร่ Apps Script');}
+ if(!response.ok||(!demo&&result.ok!==true))throw new Error(result.error||'ไม่สามารถดำเนินการได้');
+ return demo?result:result.data;
+}
 function errorAt(id,error){$(id).textContent=error?.message||String(error);$(id).classList.remove('hidden');}
 function toast(text){$('toast').textContent=text;$('toast').classList.remove('hidden');setTimeout(()=>$('toast').classList.add('hidden'),3500);}
 function showPage(page){$('registerPage').classList.toggle('hidden',page!=='register');$('adminPage').classList.toggle('hidden',page!=='admin');$('navRegister').classList.toggle('active',page==='register');$('navAdmin').classList.toggle('active',page==='admin');}

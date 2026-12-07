@@ -5,8 +5,18 @@ const CONFIG = {
 };
 const FIELDS = ['id','createdAt','type','prefix','firstName','lastName','birthDate','address','phone','email','lineId','position','affiliation','school','workAddress','workPhone','province','status','note','reviewedAt','consentAt'];
 const LABELS = ['เลขที่ใบสมัคร','วันที่สมัคร','ประเภทสมาชิก','คำนำหน้า','ชื่อ','นามสกุล','วันเกิด','ที่อยู่ปัจจุบัน','โทรศัพท์','อีเมล','LINE ID','ตำแหน่ง','สังกัด','สถานที่ทำงาน','ที่อยู่ที่ทำงาน','โทรศัพท์ที่ทำงาน','จังหวัด','สถานะ','หมายเหตุผู้ตรวจสอบ','วันที่ตรวจสอบ','วันที่ยินยอม'];
-function doGet() {
-  return HtmlService.createHtmlOutputFromFile('Index').setTitle('SSAC • สมัครสมาชิกชมรม').addMetaTag('viewport','width=device-width, initial-scale=1');
+function doGet() { return json_({ok:true, service:'SSAC membership API'}); }
+function json_(value) { return ContentService.createTextOutput(JSON.stringify(value)).setMimeType(ContentService.MimeType.JSON); }
+// GitHub Pages sends a simple text/plain POST; ContentService returns JSON via Google's redirect.
+function doPost(event) {
+  try {
+    const body=event&&event.postData&&event.postData.contents;
+    if(typeof body!=='string'||body.length>20000) throw new Error('ข้อมูลคำขอไม่ถูกต้อง');
+    const request=JSON.parse(body);
+    const handlers={registerMember:registerMember,login:login,logout:logout,listMembers:listMembers,reviewMember:reviewMember};
+    if(!Object.prototype.hasOwnProperty.call(handlers,request.method)||!Array.isArray(request.args)) throw new Error('ไม่พบคำสั่ง');
+    return json_({ok:true,data:handlers[request.method].apply(null,request.args)});
+  } catch(error) { return json_({ok:false,error:error.message||'ไม่สามารถดำเนินการได้'}); }
 }
 // Run once from the Apps Script editor. Existing tabs and rows are preserved.
 function setup() { sheet_(); }
