@@ -2,7 +2,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import {createBackend} from './tests/gas-harness.mjs';
 const backend=createBackend();
-const methods=new Set(['login','logout','registerMember','listMembers','reviewMember']);
+const methods=new Set(['login','logout','registerMember','listMembers','reviewMember','deleteMember']);
 const html=fs.readFileSync(new URL('./template.html',import.meta.url),'utf8').replace('</head>','<script>window.SSAC_DEMO=true;</script></head>');
 http.createServer(async(req,res)=>{
  res.setHeader('Cache-Control','no-store');res.setHeader('X-Content-Type-Options','nosniff');

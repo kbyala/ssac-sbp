@@ -13,7 +13,7 @@ function doPost(event) {
     const body=event&&event.postData&&event.postData.contents;
     if(typeof body!=='string'||body.length>20000) throw new Error('ข้อมูลคำขอไม่ถูกต้อง');
     const request=JSON.parse(body);
-    const handlers={registerMember:registerMember,login:login,logout:logout,listMembers:listMembers,reviewMember:reviewMember};
+    const handlers={registerMember:registerMember,login:login,logout:logout,listMembers:listMembers,reviewMember:reviewMember,deleteMember:deleteMember};
     if(!Object.prototype.hasOwnProperty.call(handlers,request.method)||!Array.isArray(request.args)) throw new Error('ไม่พบคำสั่ง');
     return json_({ok:true,data:handlers[request.method].apply(null,request.args)});
   } catch(error) { return json_({ok:false,error:error.message||'ไม่สามารถดำเนินการได้'}); }
@@ -106,5 +106,19 @@ function reviewMember(token,id,status,note) {
     if(index<0) throw new Error('ไม่พบใบสมัคร');
     sheet.getRange(index+2,18,1,3).setNumberFormat('@').setValues([[status,safeCell_(note),new Date().toISOString()]]);
     SpreadsheetApp.flush(); return {ok:true};
+  } finally {lock.releaseLock();}
+}
+
+function deleteMember(token,id) {
+  auth_(token);
+  if(typeof id!=='string'||!id.trim()) throw new Error('เลขที่ใบสมัครไม่ถูกต้อง');
+  const lock=LockService.getScriptLock();lock.waitLock(10000);
+  try {
+    auth_(token);
+    const sheet=sheet_();const index=rows_(sheet).findIndex(r=>r.id===id);
+    if(index<0) throw new Error('ไม่พบสมาชิก รายการอาจถูกลบไปแล้ว');
+    sheet.deleteRow(index+2);
+    SpreadsheetApp.flush();
+    return {ok:true,id:id};
   } finally {lock.releaseLock();}
 }
