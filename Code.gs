@@ -64,13 +64,13 @@ function validate_(input) {
   if(!input||input.consent!==true) throw new Error('กรุณายินยอมให้ใช้ข้อมูลเพื่อจัดการสมาชิก');
   const data={};
   FIELDS.slice(2,17).forEach(k=>data[k]=clean_(input[k],k.toLowerCase().includes('address')?1000:200));
-  ['type','prefix','firstName','lastName','birthDate','address','phone','email','position','affiliation','school','workAddress','province'].forEach(k=>{if(!data[k]) throw new Error('กรุณากรอกข้อมูลที่จำเป็นให้ครบ');});
+  ['type','prefix','firstName','lastName','birthDate','address','phone','position','affiliation','school','workAddress','province'].forEach(k=>{if(!data[k]) throw new Error('กรุณากรอกข้อมูลที่จำเป็นให้ครบ');});
   if(!['สามัญ','กิตติมศักดิ์','สมทบ'].includes(data.type)) throw new Error('ประเภทสมาชิกไม่ถูกต้อง');
   if(!['ยะลา','ปัตตานี','นราธิวาส'].includes(data.province)) throw new Error('จังหวัดไม่ถูกต้อง');
   data.phone=data.phone.replace(/[\s-]/g,''); data.workPhone=data.workPhone.replace(/[\s-]/g,'');
   if(!/^0\d{8,9}$/.test(data.phone)||(data.workPhone&&!/^0\d{8,9}$/.test(data.workPhone))) throw new Error('หมายเลขโทรศัพท์ไม่ถูกต้อง');
   data.email=data.email.toLowerCase();
-  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email)) throw new Error('อีเมลไม่ถูกต้อง');
+  if(data.email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email)) throw new Error('อีเมลไม่ถูกต้อง');
   const date=new Date(data.birthDate+'T00:00:00Z');
   if(!/^\d{4}-\d{2}-\d{2}$/.test(data.birthDate)||!Number.isFinite(date.getTime())||date.toISOString().slice(0,10)!==data.birthDate||date>new Date()||date.getUTCFullYear()<1900) throw new Error('วันเกิดไม่ถูกต้อง');
   return data;
@@ -85,7 +85,7 @@ function registerMember(input) {
   const lock=LockService.getScriptLock(); lock.waitLock(10000);
   try {
     const sheet=sheet_();
-    if(rows_(sheet).some(r=>r.phone===data.phone||r.email.toLowerCase()===data.email)) throw new Error('โทรศัพท์หรืออีเมลนี้มีใบสมัครแล้ว กรุณาติดต่อผู้ดูแล');
+    if(rows_(sheet).some(r=>r.phone===data.phone||(data.email&&r.email.toLowerCase()===data.email))) throw new Error('โทรศัพท์หรืออีเมลนี้มีใบสมัครแล้ว กรุณาติดต่อผู้ดูแล');
     data.id='SSAC-'+Utilities.getUuid().slice(0,8).toUpperCase();
     data.createdAt=new Date().toISOString();data.consentAt=data.createdAt;data.status='รอตรวจสอบ';
     const range=sheet.getRange(sheet.getLastRow()+1,1,1,FIELDS.length);

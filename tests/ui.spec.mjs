@@ -7,9 +7,9 @@ test('สมัครบนมือถือ เข้าหลังบ้า�
  await page.selectOption('[name=prefix]','นาย');
  await page.fill('[name=firstName]','ทดสอบ');await page.fill('[name=lastName]','ระบบ');
  await page.selectOption('#birthDay','1');await page.selectOption('#birthMonth','1');await page.selectOption('#birthYear','2523');await page.fill('[name=address]','บ้านทดสอบ ยะลา');
- const suffix=String(Date.now()).slice(-8);await page.fill('[name=phone]','08'+suffix);await page.fill('[name=email]',`test${suffix}@example.com`);
+ const suffix=String(Date.now()).slice(-8);await page.fill('[name=phone]','08'+suffix);await expect(page.locator('[name=email]')).not.toHaveAttribute('required','');
  await page.selectOption('[name=position]','อื่น ๆ');await page.fill('[name=positionOther]','ครูผู้ประสานงาน');
- await page.selectOption('[name=affiliation]','สพม.ยะลา');await page.selectOption('[name=province]','ยะลา');
+ await page.selectOption('[name=affiliation]','สศศ.ยะลา');await expect(page.locator('[name=affiliation] option')).toContainText(['เลือกสังกัด','สพม.ยะลา','สพม.ปัตตานี','สพม.นราธิวาส','สศศ.ยะลา','สศศ.ปัตตานี','สศศ.นราธิวาส','อื่น ๆ']);await page.selectOption('[name=province]','ยะลา');
  await page.fill('[name=school]','โรงเรียนทดสอบ '+suffix);await page.fill('[name=workAddress]','ยะลา');await page.check('[name=consent]');
  await page.click('#submitBtn');await expect(page.locator('#success')).toBeVisible();const id=await page.locator('#reference').textContent();expect(id).toMatch(/^SSAC-/);
  await page.click('#navAdmin');await page.fill('#password','wrong');await page.click('#loginForm button');await expect(page.locator('#loginError')).toContainText('ไม่ถูกต้อง');
