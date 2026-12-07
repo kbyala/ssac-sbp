@@ -1,0 +1,100 @@
+const CONFIG = {
+  spreadsheetId: '1Af8RyUS4J7CFW7a2JiuVXU-42cX9u2JpHltSiFENFzU',
+  sheetName: 'สมาชิก',
+  passwordHash: '9c5ccedb3652bbb98260f164dc2cf54c0c8a823ced24290251b5958e16c23f5c'
+};
+const FIELDS = ['id','createdAt','type','prefix','firstName','lastName','birthDate','address','phone','email','lineId','position','affiliation','school','workAddress','workPhone','province','status','note','reviewedAt','consentAt'];
+const LABELS = ['เลขที่ใบสมัคร','วันที่สมัคร','ประเภทสมาชิก','คำนำหน้า','ชื่อ','นามสกุล','วันเกิด','ที่อยู่ปัจจุบัน','โทรศัพท์','อีเมล','LINE ID','ตำแหน่ง','สังกัด','สถานที่ทำงาน','ที่อยู่ที่ทำงาน','โทรศัพท์ที่ทำงาน','จังหวัด','สถานะ','หมายเหตุผู้ตรวจสอบ','วันที่ตรวจสอบ','วันที่ยินยอม'];
+function doGet() {
+  return HtmlService.createHtmlOutputFromFile('Index').setTitle('SSAC • สมัครสมาชิกชมรม').addMetaTag('viewport','width=device-width, initial-scale=1');
+}
+// Run once from the Apps Script editor. Existing tabs and rows are preserved.
+function setup() { sheet_(); }
+function sheet_() {
+  const book = SpreadsheetApp.openById(CONFIG.spreadsheetId);
+  let sheet = book.getSheetByName(CONFIG.sheetName);
+  if (!sheet) sheet = book.insertSheet(CONFIG.sheetName);
+  if (!sheet.getLastRow()) {
+    sheet.getRange(1,1,1,LABELS.length).setValues([LABELS]).setFontWeight('bold').setBackground('#123e35').setFontColor('#ffffff');
+    sheet.setFrozenRows(1);
+  }
+  const headers = sheet.getRange(1,1,1,LABELS.length).getValues()[0];
+  if (headers.join('|') !== LABELS.join('|')) throw new Error('หัวตารางสมาชิกไม่ตรงกับระบบ กรุณาติดต่อผู้ดูแล');
+  return sheet;
+}
+function hash_(value) {
+  return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,value,Utilities.Charset.UTF_8).map(b=>('0'+((b+256)%256).toString(16)).slice(-2)).join('');
+}
+function login(password) {
+  const lock = LockService.getScriptLock(); lock.waitLock(10000);
+  try {
+    const cache=CacheService.getScriptCache();
+    const attempts=Number(cache.get('loginAttempts')||0);
+    if(attempts>=15) throw new Error('ลองเข้าสู่ระบบหลายครั้งเกินไป กรุณารอ 5 นาที');
+    const expected=PropertiesService.getScriptProperties().getProperty('ADMIN_PASSWORD_HASH')||CONFIG.passwordHash;
+    if(typeof password!=='string'||hash_('ssac-sbp-admin-v1:'+password)!==expected){
+      cache.put('loginAttempts',String(attempts+1),300); throw new Error('รหัสผ่านไม่ถูกต้อง');
+    }
+    cache.remove('loginAttempts');
+    const token=Utilities.getUuid()+Utilities.getUuid();
+    cache.put('session:'+hash_(token),'admin',3600);
+    return {token:token};
+  } finally {lock.releaseLock();}
+}
+function auth_(token) {
+  if(typeof token!=='string'||!CacheService.getScriptCache().get('session:'+hash_(token))) throw new Error('กรุณาเข้าสู่ระบบอีกครั้ง');
+}
+function logout(token) { if(typeof token==='string') CacheService.getScriptCache().remove('session:'+hash_(token)); return true; }
+function clean_(value,max) {
+  const s=typeof value==='string'?value.trim():'';
+  if(s.length>(max||200)) throw new Error('ข้อมูลยาวเกินกำหนด');
+  return s;
+}
+function validate_(input) {
+  if(!input||input.consent!==true) throw new Error('กรุณายินยอมให้ใช้ข้อมูลเพื่อจัดการสมาชิก');
+  const data={};
+  FIELDS.slice(2,17).forEach(k=>data[k]=clean_(input[k],k.toLowerCase().includes('address')?1000:200));
+  ['type','prefix','firstName','lastName','birthDate','address','phone','email','position','affiliation','school','workAddress','province'].forEach(k=>{if(!data[k]) throw new Error('กรุณากรอกข้อมูลที่จำเป็นให้ครบ');});
+  if(!['สามัญ','กิตติมศักดิ์','สมทบ'].includes(data.type)) throw new Error('ประเภทสมาชิกไม่ถูกต้อง');
+  if(!['ยะลา','ปัตตานี','นราธิวาส'].includes(data.province)) throw new Error('จังหวัดไม่ถูกต้อง');
+  data.phone=data.phone.replace(/[\s-]/g,''); data.workPhone=data.workPhone.replace(/[\s-]/g,'');
+  if(!/^0\d{8,9}$/.test(data.phone)||(data.workPhone&&!/^0\d{8,9}$/.test(data.workPhone))) throw new Error('หมายเลขโทรศัพท์ไม่ถูกต้อง');
+  data.email=data.email.toLowerCase();
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email)) throw new Error('อีเมลไม่ถูกต้อง');
+  const date=new Date(data.birthDate+'T00:00:00Z');
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(data.birthDate)||!Number.isFinite(date.getTime())||date.toISOString().slice(0,10)!==data.birthDate||date>new Date()||date.getUTCFullYear()<1900) throw new Error('วันเกิดไม่ถูกต้อง');
+  return data;
+}
+function safeCell_(value) { return /^[=+\-@']/.test(String(value))?"'"+value:value; }
+function rows_(sheet) {
+  if(sheet.getLastRow()<2) return [];
+  return sheet.getRange(2,1,sheet.getLastRow()-1,FIELDS.length).getDisplayValues().map(row=>Object.fromEntries(FIELDS.map((k,i)=>[k,row[i]])));
+}
+function registerMember(input) {
+  const data=validate_(input);
+  const lock=LockService.getScriptLock(); lock.waitLock(10000);
+  try {
+    const sheet=sheet_();
+    if(rows_(sheet).some(r=>r.phone===data.phone||r.email.toLowerCase()===data.email)) throw new Error('โทรศัพท์หรืออีเมลนี้มีใบสมัครแล้ว กรุณาติดต่อผู้ดูแล');
+    data.id='SSAC-'+Utilities.getUuid().slice(0,8).toUpperCase();
+    data.createdAt=new Date().toISOString();data.consentAt=data.createdAt;data.status='รอตรวจสอบ';
+    const range=sheet.getRange(sheet.getLastRow()+1,1,1,FIELDS.length);
+    range.setNumberFormat('@').setValues([FIELDS.map(k=>safeCell_(data[k]||''))]);
+    SpreadsheetApp.flush();
+    return {id:data.id,status:data.status};
+  } finally {lock.releaseLock();}
+}
+function listMembers(token) { auth_(token); return rows_(sheet_()).reverse(); }
+function reviewMember(token,id,status,note) {
+  auth_(token);
+  if(!['รอตรวจสอบ','อนุมัติ','ไม่อนุมัติ'].includes(status)) throw new Error('สถานะไม่ถูกต้อง');
+  note=clean_(note,1000);
+  if(status==='ไม่อนุมัติ'&&!note) throw new Error('กรุณาระบุเหตุผลที่ไม่อนุมัติ');
+  const lock=LockService.getScriptLock();lock.waitLock(10000);
+  try {
+    const sheet=sheet_();const index=rows_(sheet).findIndex(r=>r.id===id);
+    if(index<0) throw new Error('ไม่พบใบสมัคร');
+    sheet.getRange(index+2,18,1,3).setNumberFormat('@').setValues([[status,safeCell_(note),new Date().toISOString()]]);
+    SpreadsheetApp.flush(); return {ok:true};
+  } finally {lock.releaseLock();}
+}

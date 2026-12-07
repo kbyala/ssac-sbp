@@ -1,0 +1,23 @@
+import {test,expect} from '@playwright/test';
+test('สมัครบนมือถือ เข้าหลังบ้าน อนุมัติ ค้นหา และออกจากระบบ',async({page})=>{
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.setViewportSize({width:390,height:844});await page.goto('/');
+ await expect(page.locator('#demoBanner')).toBeVisible();
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ await page.selectOption('[name=prefix]','นาย');
+ await page.fill('[name=firstName]','ทดสอบ');await page.fill('[name=lastName]','ระบบ');
+ await page.fill('[name=birthDate]','1980-01-01');await page.fill('[name=address]','บ้านทดสอบ ยะลา');
+ const suffix=String(Date.now()).slice(-8);await page.fill('[name=phone]','08'+suffix);await page.fill('[name=email]',`test${suffix}@example.com`);
+ await page.selectOption('[name=position]','อื่น ๆ');await page.fill('[name=positionOther]','ครูผู้ประสานงาน');
+ await page.selectOption('[name=affiliation]','สพม.ยะลา');await page.selectOption('[name=province]','ยะลา');
+ await page.fill('[name=school]','โรงเรียนทดสอบ '+suffix);await page.fill('[name=workAddress]','ยะลา');await page.check('[name=consent]');
+ await page.click('#submitBtn');await expect(page.locator('#success')).toBeVisible();const id=await page.locator('#reference').textContent();expect(id).toMatch(/^SSAC-/);
+ await page.click('#navAdmin');await page.fill('#password','wrong');await page.click('#loginForm button');await expect(page.locator('#loginError')).toContainText('ไม่ถูกต้อง');
+ await page.fill('#password','123456');await page.click('#loginForm button');await expect(page.locator('#dashboard')).toBeVisible();
+ await page.fill('#search',id);await expect(page.locator('#members tr')).toHaveCount(1);await page.locator('[data-member]').click();await expect(page.locator('#detail')).toBeVisible();await expect(page.locator('#detailFields')).toContainText('ครูผู้ประสานงาน');
+ await page.selectOption('#reviewStatus','ไม่อนุมัติ');await page.click('#reviewForm [type=submit]');await expect(page.locator('#reviewError')).toContainText('เหตุผล');
+ await page.selectOption('#reviewStatus','อนุมัติ');await page.fill('#reviewNote','ตรวจสอบแล้ว');await page.click('#reviewForm [type=submit]');await expect(page.locator('#detail')).not.toBeVisible();await expect(page.locator('#members .badge')).toHaveText('อนุมัติ');
+ const download=page.waitForEvent('download');await page.getByRole('button',{name:'↓ ส่งออก CSV'}).click();expect((await download).suggestedFilename()).toBe('ssac-members.csv');
+ await page.click('#logoutBtn');await expect(page.locator('#loginForm')).toBeVisible();await expect(page.locator('#members')).toBeEmpty();expect(errors).toEqual([]);
+});
+test('desktop and mobile form layout',async({page})=>{for(const width of [1440,768,390]){await page.setViewportSize({width,height:1000});await page.goto('/');await expect(page.locator('#registerPage h1')).toContainText('ร่วมเป็นส่วนหนึ่ง');expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);await page.screenshot({path:`test-results/form-${width}.png`,fullPage:true});}});
