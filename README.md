@@ -20,7 +20,7 @@ https://docs.google.com/spreadsheets/d/1Af8RyUS4J7CFW7a2JiuVXU-42cX9u2JpHltSiFEN
 
 **GitHub Pages (หน้าเว็บ)** → **Google Apps Script (API)** → **Google Sheets (ฐานข้อมูล)**
 
-หน้าเว็บจริงอยู่ในโฟลเดอร์ `docs/` ของ repository หลังบ้านก็เป็นส่วนหนึ่งของหน้าเว็บนี้ แต่ทุกคำสั่งอ่านข้อมูลและอนุมัติต้องส่งเซสชันให้ Apps Script ตรวจสอบ รหัสผ่านไม่อยู่ในไฟล์ของ GitHub Pages
+หน้าเว็บจริงมีทั้ง `index.html` ในโฟลเดอร์หลัก และ `docs/index.html` โดยใช้การตั้งค่าร่วมกันที่ `docs/config.js` หลังบ้านก็เป็นส่วนหนึ่งของหน้าเว็บนี้ แต่ทุกคำสั่งอ่านข้อมูลและอนุมัติต้องส่งเซสชันให้ Apps Script ตรวจสอบ รหัสผ่านไม่อยู่ในไฟล์ของ GitHub Pages
 
 ## ขั้นตอนที่ 1: เผยแพร่ API จากบัญชี Google ของคุณ
 
@@ -41,7 +41,7 @@ https://docs.google.com/spreadsheets/d/1Af8RyUS4J7CFW7a2JiuVXU-42cX9u2JpHltSiFEN
 ใน repository **Settings → Pages → Build and deployment**:
 - Source: **Deploy from a branch**
 - Branch: **main**
-- Folder: **/docs**
+- Folder: **/ (root)** (หรือ **/docs** รองรับทั้งสองแบบ)
 - กด **Save** และรอ GitHub สร้างหน้าเว็บ ใช้ URL ที่ GitHub แสดงในหน้านี้
 
 หน้าเว็บที่ยังไม่ได้กำหนด `apiUrl` จะแสดง «อยู่ระหว่างเชื่อมต่อฐานข้อมูล» และปิดปุ่มสมัคร/เข้าสู่ระบบ ไม่แสดงการบันทึกสำเร็จหลอก ๆ
@@ -54,7 +54,7 @@ https://docs.google.com/spreadsheets/d/1Af8RyUS4J7CFW7a2JiuVXU-42cX9u2JpHltSiFEN
 
 รหัสผ่านเก็บเป็น SHA-256 hash ในโค้ดฝั่งเซิร์ฟเวอร์ ไม่อยู่ใน HTML และไม่ส่งให้ผู้สมัคร หากต้องการเปลี่ยนในภายหลัง ให้ตั้ง Script Property ชื่อ `ADMIN_PASSWORD_HASH` เป็น SHA-256 ของ `ssac-sbp-admin-v1:` ต่อด้วยรหัสผ่านใหม่ ข้อมูลสมาชิกเก็บเป็นข้อความ และใช้ Script Lock ป้องกันการเขียนทับเมื่อสมัครพร้อมกัน
 
-หลังแก้ `Index.html` ให้รัน `npm run build` แล้ว commit ทั้งต้นฉบับและ `docs/index.html` ส่วน `docs/config.js` จะไม่ถูกเขียนทับโดย build
+หลังแก้ `template.html` ให้รัน `npm run build` แล้ว commit ทั้งต้นฉบับและ `docs/index.html` ส่วน `docs/config.js` จะไม่ถูกเขียนทับโดย build
 
 ## ทดลองในเครื่อง / Cloud
 ใช้ Node.js 20 ขึ้นไป:
@@ -78,7 +78,7 @@ E2E ใช้ Chromium ที่ `/usr/bin/chromium` หรือกำหนด
 
 ## ไฟล์
 - `Code.gs`: backend Google Apps Script และการเข้าถึงชีต
-- `Index.html`: ต้นฉบับ frontend ทั้งฟอร์มและหลังบ้าน
+- `template.html`: ต้นฉบับ frontend ทั้งฟอร์มและหลังบ้าน
 - `docs/index.html`: หน้า GitHub Pages ที่สร้างจากต้นฉบับด้วย `npm run build`
 - `docs/config.js`: URL ของ Apps Script API (ไม่เก็บรหัสผ่าน)
 - `appsscript.json`: manifest และ Google scope ที่จำเป็น
