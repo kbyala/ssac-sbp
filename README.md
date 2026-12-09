@@ -106,3 +106,15 @@ E2E ใช้ Chromium ที่ `/usr/bin/chromium` หรือกำหนด
 - `tests/`: unit และ browser tests
 
 ข้อจำกัด: เหมาะกับชมรมขนาดเล็กถึงกลาง ใช้โควตา Apps Script และ Google Sheets; ไม่มีการส่งอีเมลแจ้งผลอัตโนมัติ ไม่มีการตรวจสอบตัวตนเจ้าของอีเมล ผู้ดูแลเป็นผู้ตรวจความถูกต้องของใบสมัคร การจำกัด login ใช้ cache ร่วมของระบบ (15 ครั้งที่ผิดในช่วง 5 นาที) และ cache ของ Google อาจหมดอายุก่อนกำหนด ทำให้ต้องเข้าสู่ระบบใหม่
+
+## แก้ข้อผิดพลาด “ไม่ได้รับอนุญาตให้เรียกใช้ DriveApp.getFolderById”
+
+ข้อผิดพลาดนี้เกี่ยวกับสิทธิ์ OAuth ของ Apps Script ไม่ใช่สิทธิ์แชร์สาธารณะของรูป จึงไม่ต้องเปิดโฟลเดอร์เป็นสาธารณะ
+
+1. เปิดโปรเจกต์ Apps Script เดิม → Project Settings → เปิด Show appsscript.json manifest file in editor
+2. ตรวจ `appsscript.json` ให้มีทั้ง scope `https://www.googleapis.com/auth/spreadsheets` และ `https://www.googleapis.com/auth/drive` ตามไฟล์ใน repository แล้วกดบันทึก
+3. เลือกฟังก์ชัน `setup` → Run → Review permissions → เลือกบัญชีเจ้าของ deployment → อนุญาต Google Drive และ Sheets บัญชีนี้ต้องเพิ่มไฟล์ในโฟลเดอร์ profile ได้
+4. ไป Deploy → Manage deployments → Edit ตรวจ Execute as เป็น **Me** และเลือก Version: **New version** → Deploy อย่าคงเวอร์ชันเก่าก่อนเพิ่ม scope
+5. เปิดเว็บสมัครสมาชิกใหม่ แล้วลองส่งอีกครั้ง หาก `setup` ยังไม่ผ่าน ให้ตรวจว่าใช้บัญชีที่มีสิทธิ์ในโฟลเดอร์ profile และนโยบาย Google Workspace อนุญาต Drive scope นี้
+
+ระหว่างส่งใบสมัคร ฟอร์มจะล็อกทุกช่องและแสดงหน้าต่างโหลด ไม่ให้กดส่งซ้ำหรือสลับเมนู หากล้มเหลวจะคืนการแก้ไขพร้อมคงข้อมูลและรูปไว้ให้ลองใหม่
