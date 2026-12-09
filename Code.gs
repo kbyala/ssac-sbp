@@ -133,8 +133,19 @@ function deleteMember(token,id) {
   const lock=LockService.getScriptLock();lock.waitLock(10000);
   try {
     auth_(token);
-    const sheet=sheet_();const index=rows_(sheet).findIndex(r=>r.id===id);
+    const sheet=sheet_();const members=rows_(sheet);const index=members.findIndex(r=>r.id===id);
     if(index<0) throw new Error('ไม่พบสมาชิก รายการอาจถูกลบไปแล้ว');
+    const member=members[index];
+    // Trash first so a Drive failure preserves the member and its photo reference.
+    // Already-trashed photos allow retry after a previous sheet deletion failure.
+    if(member.photoId){
+      const file=DriveApp.getFileById(member.photoId);
+      const parents=file.getParents();let inFolder=false;
+      while(parents.hasNext()){if(parents.next().getId()===CONFIG.profileFolderId)inFolder=true;}
+      if(!inFolder) throw new Error('รูปสมาชิกไม่ได้อยู่ในโฟลเดอร์ profile ไม่สามารถลบสมาชิกได้');
+      if(members.some((other,i)=>i!==index&&other.photoId===member.photoId)) throw new Error('รูปนี้เชื่อมกับสมาชิกอื่น ไม่สามารถลบสมาชิกได้');
+      if(!file.isTrashed()) file.setTrashed(true);
+    }
     sheet.deleteRow(index+2);
     SpreadsheetApp.flush();
     return {ok:true,id:id};

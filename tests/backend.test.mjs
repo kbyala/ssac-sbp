@@ -15,3 +15,27 @@ test('photos save to configured folder and only admins can read the linked image
 test('legacy sheet migration appends photo column without changing existing member cells',()=>{const b=createBackend();b.call('registerMember',[valid]);const old=b.data.map(row=>row.slice(0,21));b.data.forEach(row=>row.splice(21));const {token}=b.call('login',['123456']);const member=b.call('listMembers',[token])[0];assert.equal(member.photoId,'');assert.deepEqual(b.data.map(row=>row.slice(0,21)),old);assert.equal(b.data[0][21],'รหัสไฟล์รูปสมาชิก');assert.equal(b.call('getMemberPhoto',[token,member.id]).photo,null);});
 test('bad and oversized photo payloads are rejected before Drive writes',()=>{for(const photo of ['data:image/png;base64,abcd','data:image/jpeg;base64,abcd','data:image/jpeg;base64,'+'A'.repeat(350000),{id:'external-drive-file'}]){const b=createBackend();assert.throws(()=>b.call('registerMember',[{...valid,photo}]));assert.equal(b.files.size,0);assert.equal(b.data.length,0);}});
 test('failed sheet write trashes an unlinked new upload',()=>{const b=createBackend();b.setFailWrite(true);assert.throws(()=>b.call('registerMember',[{...valid,photo:smallPhoto}]),/write failed/);assert.equal([...b.files.values()][0].trashed,true);});
+test('member deletion trashes only its linked photo and requires authentication',()=>{
+ const b=createBackend();const first=b.call('registerMember',[{...valid,photo:smallPhoto}]);
+ const second=b.call('registerMember',[{...valid,phone:'0891111111',email:'other@example.com',photo:smallPhoto}]);
+ const [photo,other]=[...b.files.values()];
+ assert.throws(()=>b.call('deleteMember',['fake',first.id]),/เข้าสู่ระบบ/);assert.equal(photo.trashed,false);
+ const {token}=b.call('login',['123456']);b.call('deleteMember',[token,first.id]);
+ assert.equal(photo.trashed,true);assert.equal(other.trashed,false);assert.equal(b.call('listMembers',[token])[0].id,second.id);
+});
+test('Drive failure preserves member; already trashed photo permits retry',()=>{
+ const b=createBackend();const {id}=b.call('registerMember',[{...valid,photo:smallPhoto}]);const {token}=b.call('login',['123456']);
+ const file=[...b.files.values()][0];file.setTrashed=()=>{throw new Error('Drive denied')};
+ assert.throws(()=>b.call('deleteMember',[token,id]),/Drive denied/);assert.equal(b.call('listMembers',[token]).length,1);
+ file.trashed=true;b.call('deleteMember',[token,id]);assert.equal(b.call('listMembers',[token]).length,0);
+});
+test('missing, out-of-folder and shared photos block deletion without losing the row',()=>{
+ for(const mode of ['missing','outside','shared']){
+  const b=createBackend();const {id}=b.call('registerMember',[{...valid,photo:smallPhoto}]);const {token}=b.call('login',['123456']);
+  const file=[...b.files.values()][0];
+  if(mode==='missing')b.files.clear();
+  if(mode==='outside')file.getParents=()=>({hasNext:()=>false});
+  if(mode==='shared'){b.call('registerMember',[{...valid,phone:'0891111111',email:'other@example.com'}]);b.data[2][21]=b.data[1][21];}
+  assert.throws(()=>b.call('deleteMember',[token,id]));assert.equal(file.trashed,false);assert.ok(b.call('listMembers',[token]).some(r=>r.id===id));
+ }
+});
