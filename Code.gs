@@ -1,25 +1,27 @@
 const CONFIG = {
   spreadsheetId: '1Af8RyUS4J7CFW7a2JiuVXU-42cX9u2JpHltSiFENFzU',
   sheetName: 'สมาชิก',
+  profileFolderId: '1HufDunvxpecOzwsi04bNYA0ja_7FiJNG',
   passwordHash: '9c5ccedb3652bbb98260f164dc2cf54c0c8a823ced24290251b5958e16c23f5c'
 };
-const FIELDS = ['id','createdAt','type','prefix','firstName','lastName','birthDate','address','phone','email','lineId','position','affiliation','school','workAddress','workPhone','province','status','note','reviewedAt','consentAt'];
-const LABELS = ['เลขที่ใบสมัคร','วันที่สมัคร','ประเภทสมาชิก','คำนำหน้า','ชื่อ','นามสกุล','วันเกิด','ที่อยู่ปัจจุบัน','โทรศัพท์','อีเมล','LINE ID','ตำแหน่ง','สังกัด','สถานที่ทำงาน','ที่อยู่ที่ทำงาน','โทรศัพท์ที่ทำงาน','จังหวัด','สถานะ','หมายเหตุผู้ตรวจสอบ','วันที่ตรวจสอบ','วันที่ยินยอม'];
-function doGet() { return json_({ok:true, service:'SSAC membership API'}); }
+const FIELDS = ['id','createdAt','type','prefix','firstName','lastName','birthDate','address','phone','email','lineId','position','affiliation','school','workAddress','workPhone','province','status','note','reviewedAt','consentAt','photoId'];
+const LABELS = ['เลขที่ใบสมัคร','วันที่สมัคร','ประเภทสมาชิก','คำนำหน้า','ชื่อ','นามสกุล','วันเกิด','ที่อยู่ปัจจุบัน','โทรศัพท์','อีเมล','LINE ID','ตำแหน่ง','สังกัด','สถานที่ทำงาน','ที่อยู่ที่ทำงาน','โทรศัพท์ที่ทำงาน','จังหวัด','สถานะ','หมายเหตุผู้ตรวจสอบ','วันที่ตรวจสอบ','วันที่ยินยอม','รหัสไฟล์รูปสมาชิก'];
+function doGet() { return json_({ok:true, service:'SSAC membership API',photoUpload:true}); }
 function json_(value) { return ContentService.createTextOutput(JSON.stringify(value)).setMimeType(ContentService.MimeType.JSON); }
 // GitHub Pages sends a simple text/plain POST; ContentService returns JSON via Google's redirect.
 function doPost(event) {
   try {
     const body=event&&event.postData&&event.postData.contents;
-    if(typeof body!=='string'||body.length>20000) throw new Error('ข้อมูลคำขอไม่ถูกต้อง');
+    if(typeof body!=='string'||body.length>380000) throw new Error('ข้อมูลคำขอไม่ถูกต้อง');
     const request=JSON.parse(body);
-    const handlers={registerMember:registerMember,login:login,logout:logout,listMembers:listMembers,reviewMember:reviewMember,deleteMember:deleteMember};
+    const handlers={registerMember:registerMember,login:login,logout:logout,listMembers:listMembers,reviewMember:reviewMember,deleteMember:deleteMember,getMemberPhoto:getMemberPhoto,getCapabilities:getCapabilities};
     if(!Object.prototype.hasOwnProperty.call(handlers,request.method)||!Array.isArray(request.args)) throw new Error('ไม่พบคำสั่ง');
     return json_({ok:true,data:handlers[request.method].apply(null,request.args)});
   } catch(error) { return json_({ok:false,error:error.message||'ไม่สามารถดำเนินการได้'}); }
 }
 // Run once from the Apps Script editor. Existing tabs and rows are preserved.
-function setup() { sheet_(); }
+function setup() { sheet_(); DriveApp.getFolderById(CONFIG.profileFolderId).getName(); }
+function getCapabilities() { return {photoUpload:true}; }
 function sheet_() {
   const book = SpreadsheetApp.openById(CONFIG.spreadsheetId);
   let sheet = book.getSheetByName(CONFIG.sheetName);
@@ -29,6 +31,10 @@ function sheet_() {
     sheet.setFrozenRows(1);
   }
   const headers = sheet.getRange(1,1,1,LABELS.length).getValues()[0];
+  if(headers.slice(0,21).join('|')===LABELS.slice(0,21).join('|')&&!headers[21]) {
+    sheet.getRange(1,22,1,1).setValues([[LABELS[21]]]).setFontWeight('bold').setBackground('#123e35').setFontColor('#ffffff');
+    headers[21]=LABELS[21];
+  }
   if (headers.join('|') !== LABELS.join('|')) throw new Error('หัวตารางสมาชิกไม่ตรงกับระบบ กรุณาติดต่อผู้ดูแล');
   return sheet;
 }
@@ -82,14 +88,26 @@ function rows_(sheet) {
 }
 function registerMember(input) {
   const data=validate_(input);
+  const photoBytes=photoBytes_(input.photo);
   const lock=LockService.getScriptLock(); lock.waitLock(10000);
   try {
     const sheet=sheet_();
     if(rows_(sheet).some(r=>r.phone===data.phone||(data.email&&r.email.toLowerCase()===data.email))) throw new Error('โทรศัพท์หรืออีเมลนี้มีใบสมัครแล้ว กรุณาติดต่อผู้ดูแล');
     data.id='SSAC-'+Utilities.getUuid().slice(0,8).toUpperCase();
     data.createdAt=new Date().toISOString();data.consentAt=data.createdAt;data.status='รอตรวจสอบ';
-    const range=sheet.getRange(sheet.getLastRow()+1,1,1,FIELDS.length);
-    range.setNumberFormat('@').setValues([FIELDS.map(k=>safeCell_(data[k]||''))]);
+    let photoFile=null;
+    if(photoBytes){
+      photoFile=DriveApp.getFolderById(CONFIG.profileFolderId).createFile(Utilities.newBlob(photoBytes,'image/jpeg',data.id+'.jpg'));
+      data.photoId=photoFile.getId();
+    }
+    try {
+      const range=sheet.getRange(sheet.getLastRow()+1,1,1,FIELDS.length);
+      range.setNumberFormat('@').setValues([FIELDS.map(k=>safeCell_(data[k]||''))]);
+    } catch(error) {
+      // Only remove a new upload when the sheet confirms it was not linked.
+      if(photoFile){try{if(!rows_(sheet).some(r=>r.photoId===data.photoId))photoFile.setTrashed(true);}catch(cleanupError){console.error('Photo cleanup could not be verified');}}
+      throw error;
+    }
     SpreadsheetApp.flush();
     return {id:data.id,status:data.status};
   } finally {lock.releaseLock();}
@@ -121,4 +139,26 @@ function deleteMember(token,id) {
     SpreadsheetApp.flush();
     return {ok:true,id:id};
   } finally {lock.releaseLock();}
+}
+
+// Accept only bounded JPEG data produced by the form. Never accept client-supplied Drive IDs.
+function photoBytes_(photo) {
+  if(photo===undefined||photo===null||photo==='') return null;
+  if(typeof photo!=='string'||photo.length>341360||!/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(photo)) throw new Error('รูปต้องเป็น JPEG ขนาดไม่เกิน 250 KB');
+  let bytes;
+  try{bytes=Utilities.base64Decode(photo.slice(23));}catch(error){throw new Error('ข้อมูลรูปภาพไม่ถูกต้อง');}
+  const u=i=>(bytes[i]+256)%256;
+  if(bytes.length<4||bytes.length>256000||u(0)!==255||u(1)!==216||u(bytes.length-2)!==255||u(bytes.length-1)!==217) throw new Error('ข้อมูลรูป JPEG ไม่ถูกต้องหรือขนาดเกิน 250 KB');
+  return bytes;
+}
+function getMemberPhoto(token,id) {
+  auth_(token);
+  const member=rows_(sheet_()).find(r=>r.id===id);
+  if(!member) throw new Error('ไม่พบสมาชิก');
+  if(!member.photoId) return {photo:null};
+  const file=DriveApp.getFileById(member.photoId);
+  const parents=file.getParents();let inFolder=false;
+  while(parents.hasNext()){if(parents.next().getId()===CONFIG.profileFolderId)inFolder=true;}
+  if(!inFolder||file.isTrashed()||file.getMimeType()!=='image/jpeg'||file.getSize()>256000) throw new Error('ไม่สามารถเปิดรูปสมาชิกได้');
+  return {photo:'data:image/jpeg;base64,'+Utilities.base64Encode(file.getBlob().getBytes())};
 }
