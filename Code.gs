@@ -27,8 +27,21 @@ function setup() {
     DriveApp.getFolderById(CONFIG.profileFolderId).getName();
     const members=rows_(sheet);
     if(members.length) sheet.getRange(2,24,members.length,1).setValues(members.map(m=>[photoUrl_(m.photoId)]));
+    members.forEach((member,index)=>{
+      const converted=buddhistBirthDate_(member.birthDate);
+      if(converted!==member.birthDate) sheet.getRange(index+2,7,1,1).setNumberFormat('@').setValues([[converted]]);
+    });
     SpreadsheetApp.flush();
   } finally {lock.releaseLock();}
+}
+// Store an explicit Thai Buddhist date as text, preventing Sheets date auto-conversion.
+function buddhistBirthDate_(value) {
+  const match=/^(\d{4})-(\d{2})-(\d{2})$/.exec(value||'');
+  if(!match||Number(match[1])<1900||Number(match[1])>2100) return value;
+  const date=new Date(value+'T00:00:00Z');
+  if(!Number.isFinite(date.getTime())||date.toISOString().slice(0,10)!==value) return value;
+  const months=['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
+  return Number(match[3])+' '+months[Number(match[2])-1]+' '+(Number(match[1])+543);
 }
 function photoUrl_(id) { return id?'https://drive.google.com/file/d/'+encodeURIComponent(id)+'/view':''; }
 function getCapabilities() { return {photoUpload:true}; }
@@ -114,7 +127,7 @@ function registerMember(input) {
     }
     try {
       const range=sheet.getRange(sheet.getLastRow()+1,1,1,FIELDS.length);
-      range.setNumberFormat('@').setValues([FIELDS.map(k=>safeCell_(data[k]||''))]);
+      range.setNumberFormat('@').setValues([FIELDS.map(k=>safeCell_(k==='birthDate'?buddhistBirthDate_(data[k]):data[k]||''))]);
     } catch(error) {
       // Only remove a new upload when the sheet confirms it was not linked.
       if(photoFile){try{if(!rows_(sheet).some(r=>r.photoId===data.photoId))photoFile.setTrashed(true);}catch(cleanupError){console.error('Photo cleanup could not be verified');}}

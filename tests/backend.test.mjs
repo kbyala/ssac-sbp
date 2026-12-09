@@ -43,7 +43,13 @@ test('gender and Drive links persist; setup backfills legacy links without chang
  const b=createBackend();b.call('registerMember',[{...valid,gender:'หญิง',photo:smallPhoto}]);
  const photoId=b.data[1][21];assert.equal(b.data[1][22],'หญิง');assert.equal(b.data[1][23],`https://drive.google.com/file/d/${photoId}/view`);
  b.data.forEach(row=>row.splice(22));const old=b.data.map(row=>row.slice());
- b.call('setup');assert.deepEqual(b.data.map(row=>row.slice(0,22)),old);assert.equal(b.data[1][22],undefined);assert.equal(b.data[1][23],`https://drive.google.com/file/d/${photoId}/view`);
+ old[1][6]='1 มกราคม 2523';b.call('setup');assert.deepEqual(b.data.map(row=>row.slice(0,22)),old);assert.equal(b.data[1][22],undefined);assert.equal(b.data[1][23],`https://drive.google.com/file/d/${photoId}/view`);
  b.call('setup');assert.equal(b.data.length,2);
  assert.throws(()=>b.call('registerMember',[{...valid,gender:'bad'}]),/เพศ/);
+});
+
+test('Buddhist birth dates store as text and legacy conversion is idempotent',()=>{
+ const b=createBackend();b.call('registerMember',[{...valid,birthDate:'2000-02-29'}]);assert.equal(b.data[1][6],'29 กุมภาพันธ์ 2543');
+ b.data[1][6]='1980-01-01';b.call('setup');assert.equal(b.data[1][6],'1 มกราคม 2523');b.call('setup');assert.equal(b.data[1][6],'1 มกราคม 2523');
+ assert.equal(b.call('buddhistBirthDate_',['2001-02-29']),'2001-02-29');
 });
