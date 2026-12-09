@@ -36,7 +36,8 @@ header{height:72px}.wrap{padding-top:26px}.hero{margin-bottom:22px}.hero h1{font
 @media(max-width:600px){.charts-grid{grid-template-columns:1fr}.chart-card{padding:18px}.analytics-heading{align-items:start}.analytics-heading h2{font-size:18px}.hero h1{font-size:24px}#memberForm .card{padding:18px 14px}.member-filters label{min-width:120px}.member-filters{gap:10px}.stat{padding:14px}.stat strong{font-size:25px}.gender-layout{gap:18px}.wrap{padding-top:20px}}
 .birth-gender-row{grid-column:1/-1;width:100%;max-width:480px;display:grid;grid-template-columns:110px minmax(0,1fr);gap:14px;align-items:start}.birth-gender-row .birthday{grid-column:auto}.birth-gender-row .birthday-controls{max-width:none;grid-template-columns:70px minmax(0,1fr) 110px}.birth-gender-row .birthday legend{line-height:21px}
 @media(max-width:520px){.birth-gender-row{grid-template-columns:64px minmax(0,1fr);gap:6px}.birth-gender-row .birthday-controls{grid-template-columns:46px minmax(0,1fr) 66px;gap:4px}#memberForm .birth-gender-row select{padding:9px 2px;font-size:13px}.birth-gender-row .birthday small{font-size:11px}}
-.intro{padding:24px 18px}.intro h2{font-size:20px;line-height:1.7}.intro p{font-size:14px;line-height:1.9}.intro h2 span,.intro p span{display:block;white-space:nowrap}</style>
+.intro{padding:24px 18px}.intro h2{font-size:20px;line-height:1.7}.intro p{font-size:14px;line-height:1.9}.intro h2 span,.intro p span{display:block;white-space:nowrap}.photo-open{display:block;padding:0;border:0;background:transparent;cursor:zoom-in;border-radius:10px}.photo-open img{display:block}#photoViewer{width:min(1000px,calc(100% - 24px));max-width:1000px;padding:18px;max-height:94dvh;background:#f8faf6}#photoViewer::backdrop{background:#071b15d9}#photoViewer h2{font-size:17px;margin:4px 52px 14px 0}#photoLarge{display:block;width:100%;height:auto;max-height:calc(94dvh - 100px);object-fit:contain;border-radius:8px}#photoViewer .close{min-width:44px;min-height:44px}
+</style>
 <script src="./docs/config.js"></script>
 </head>
 <body>
@@ -59,6 +60,7 @@ header{height:72px}.wrap{padding-top:26px}.hero{margin-bottom:22px}.hero h1{font
 </section>
 </main><footer>© ชมรมผู้บริหารโรงเรียนมัธยมศึกษาสามจังหวัดชายแดนภาคใต้ &nbsp; · &nbsp; SSAC – SBP</footer>
 <dialog id="detail"><button class="close" onclick="document.getElementById('detail').close()" aria-label="ปิดรายละเอียด">✕</button><div class="eyebrow">APPLICATION DETAILS</div><h2 id="detailTitle"></h2><div id="adminPhoto" class="admin-photo"></div><div id="detailFields" class="detail-grid"></div><form id="reviewForm"><label class="field">ผลการตรวจสอบ<select id="reviewStatus"><option>รอตรวจสอบ</option><option>อนุมัติ</option><option>ไม่อนุมัติ</option></select></label><label class="field" style="margin-top:14px">หมายเหตุ / เหตุผลที่ไม่อนุมัติ<textarea id="reviewNote" maxlength="1000" placeholder="ระบุรายละเอียดการพิจารณา"></textarea></label><div id="reviewError" class="message hidden" role="alert"></div><div class="actions"><button type="button" class="secondary" onclick="document.getElementById('detail').close()">ยกเลิก</button><button type="submit" class="primary">บันทึกผลการตรวจสอบ</button></div><div class="delete-area"><button type="button" id="deleteMemberBtn" class="danger">ลบสมาชิก</button><p>ลบข้อมูลสมาชิกออกจากทะเบียนถาวร และย้ายรูปสมาชิกไปถังขยะใน Google Drive</p></div></form></dialog><div id="toast" role="status" class="hidden"></div>
+<dialog id="photoViewer" aria-labelledby="photoViewerTitle"><button type="button" class="close" id="closePhotoViewer" aria-label="ปิดรูปขนาดใหญ่" autofocus>✕</button><h2 id="photoViewerTitle">รูปสมาชิกขนาดใหญ่</h2><img id="photoLarge" alt="รูปสมาชิกขนาดใหญ่"></dialog>
 <dialog id="submissionLoading" aria-labelledby="submissionTitle" aria-describedby="submissionDescription"><div class="loading-visual"><div class="loading-brand">SSAC · MEMBERSHIP</div><div class="loading-emblem" aria-hidden="true"><div class="loading-ring"></div><div class="loading-icon"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M19 4H8a2 2 0 0 0-2 2v20a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V11z"/><path d="M19 4v7h7M11 16h9M11 21h6"/></svg></div></div></div><div class="loading-body"><h2 id="submissionTitle" tabindex="-1">กำลังส่งใบสมัครของคุณ</h2><p id="submissionDescription" role="status" aria-live="polite">ระบบกำลังบันทึกข้อมูลสมาชิก<br>กรุณารอสักครู่</p><div class="loading-status" aria-hidden="true"><span></span>กำลังดำเนินการ</div><p class="loading-note">โปรดอย่าปิดหรือรีเฟรชหน้านี้<br>เมื่อส่งเสร็จ ระบบจะแสดงเลขที่ใบสมัครให้คุณ</p></div></dialog>
 <script>
 const $=id=>document.getElementById(id);
@@ -157,11 +159,18 @@ $('profilePhoto').addEventListener('change',async()=>{
  catch(error){if(job!==photoJob)return;$('profilePhoto').setCustomValidity('กรุณาเลือกรูปที่ถูกต้อง หรือนำรูปออก');errorAt('photoError',error);$('photoStatus').textContent='';}
  finally{if(job===photoJob){photoBusy=false;updateSubmitState();}}
 });
+function photoButton(img){
+ const button=document.createElement('button');button.type='button';button.className='photo-open';button.setAttribute('aria-label','ดูรูปสมาชิกขนาดใหญ่');button.title='คลิกเพื่อดูรูปขนาดใหญ่';button.append(img);
+ button.addEventListener('click',()=>{if(!token)return;$('photoLarge').src=img.src;$('photoViewer').showModal();});return button;
+}
+$('closePhotoViewer').addEventListener('click',()=>$('photoViewer').close());
+$('photoViewer').addEventListener('close',()=>$('photoLarge').removeAttribute('src'));
+$('photoViewer').addEventListener('click',event=>{if(event.target!==$('photoViewer'))return;const box=event.currentTarget.getBoundingClientRect();if(event.clientX<box.left||event.clientX>box.right||event.clientY<box.top||event.clientY>box.bottom)event.currentTarget.close();});
 async function loadMemberPhoto(member){
  const box=$('adminPhoto');box.replaceChildren();if(!member.photoId){box.textContent='ไม่ได้แนบรูปสมาชิก';return;}
  box.textContent='กำลังโหลดรูปสมาชิก…';const session=token;
  try{const result=await api('getMemberPhoto',session,member.id);if(selectedId!==member.id||session!==token||!$('detail').open)return;
- box.replaceChildren();if(result.photo&&/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(result.photo)){const img=new Image();img.alt='รูปชุดปกติขาวของสมาชิก';img.src=result.photo;box.append(img);}else box.textContent='ไม่ได้แนบรูปสมาชิก';
+ box.replaceChildren();if(result.photo&&/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(result.photo)){const img=new Image();img.alt='รูปชุดปกติขาวของสมาชิก';img.src=result.photo;box.append(photoButton(img));}else box.textContent='ไม่ได้แนบรูปสมาชิก';
  }catch(error){if(selectedId!==member.id||session!==token||!$('detail').open)return;box.textContent='โหลดรูปไม่สำเร็จ: '+error.message;}
 }
 $('detail').addEventListener('close',()=>$('adminPhoto').replaceChildren());
@@ -171,7 +180,7 @@ function showPage(page){$('registerPage').classList.toggle('hidden',page!=='regi
 $('memberForm').addEventListener('submit',async e=>{e.preventDefault();if(photoBusy||submitting)return;$('formError').classList.add('hidden');const data=Object.fromEntries(new FormData(e.target));data.consent=e.target.consent.checked;data.photo=compressedPhoto;['prefix','position','affiliation'].forEach(k=>{if(data[k]==='อื่น ๆ')data[k]=data[k+'Other'];delete data[k+'Other'];});const btn=$('submitBtn');setSubmissionBusy(true);btn.textContent='กำลังส่งใบสมัคร…';try{if(data.photo){let capabilities;try{capabilities=await api('getCapabilities');}catch(error){throw new Error('ระบบยังไม่พร้อมรับรูปภาพ กรุณาติดต่อผู้ดูแลให้อัปเดต Apps Script');}if(!capabilities.photoUpload)throw new Error('ระบบยังไม่พร้อมรับรูปภาพ กรุณาติดต่อผู้ดูแล');}const result=await api('registerMember',data);$('reference').textContent=result.id;$('memberForm').classList.add('hidden');$('success').classList.remove('hidden');$('success').scrollIntoView({behavior:'smooth'});}catch(err){errorAt('formError',submissionError(err));}finally{setSubmissionBusy(false);btn.textContent='ส่งใบสมัครสมาชิก →';if(!$('success').classList.contains('hidden'))$('success').focus();else{$('formError').setAttribute('tabindex','-1');$('formError').focus();}}});
 function newApplication(){$('memberForm').reset();document.querySelectorAll('[id$="OtherField"]').forEach(el=>{el.classList.add('hidden');el.querySelector('input').required=false;});$('memberForm').classList.remove('hidden');$('success').classList.add('hidden');window.scrollTo({top:0,behavior:'smooth'});}
 $('loginForm').addEventListener('submit',async e=>{e.preventDefault();$('loginError').classList.add('hidden');const btn=e.target.querySelector('button');btn.disabled=true;try{const result=await api('login',$('password').value);token=result.token;$('password').value='';$('loginForm').classList.add('hidden');$('dashboard').classList.remove('hidden');$('logoutBtn').classList.remove('hidden');await loadMembers();}catch(err){errorAt('loginError',err);}finally{btn.disabled=false;}});
-async function signOut(){try{await api('logout',token);}catch(e){toast('การเชื่อมต่อขัดข้อง เซสชันเซิร์ฟเวอร์จะหมดอายุภายใน 1 ชั่วโมง');}token='';allMembers=[];$('memberCharts').replaceChildren();$('analyticsTotal').textContent='';$('stats').replaceChildren();$('members').replaceChildren();$('detailFields').replaceChildren();$('reviewNote').value='';$('detail').close();$('dashboard').classList.add('hidden');$('logoutBtn').classList.add('hidden');$('loginForm').classList.remove('hidden');}
+async function signOut(){try{await api('logout',token);}catch(e){toast('การเชื่อมต่อขัดข้อง เซสชันเซิร์ฟเวอร์จะหมดอายุภายใน 1 ชั่วโมง');}$('photoViewer').close();$('photoLarge').removeAttribute('src');token='';allMembers=[];$('memberCharts').replaceChildren();$('analyticsTotal').textContent='';$('stats').replaceChildren();$('members').replaceChildren();$('detailFields').replaceChildren();$('reviewNote').value='';$('detail').close();$('dashboard').classList.add('hidden');$('logoutBtn').classList.add('hidden');$('loginForm').classList.remove('hidden');}
 async function loadMembers(){$('dashboardError').classList.add('hidden');try{allMembers=await api('listMembers',token);refreshFilters();renderMembers();}catch(err){errorAt('dashboardError',err);}}
 const filterKeys=[['filterProvince','province'],['filterAffiliation','affiliation'],['filterPosition','position'],['filterGender','gender']];
 function refreshFilters(){
@@ -190,7 +199,7 @@ async function loadThumbnails(){
  const box=queue.shift();try{const result=await api('getMemberPhoto',session,box.dataset.photo);
  if(generation!==thumbnailGeneration||session!==token||!box.isConnected)return;
  if(!/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(result.photo||'')){box.textContent='ไม่มีรูป';continue;}
- const img=new Image();img.alt='รูปสมาชิก';img.src=result.photo;box.replaceChildren(img);
+ const img=new Image();img.alt='รูปสมาชิก';img.src=result.photo;box.replaceChildren(photoButton(img));
  }catch(error){if(box.isConnected&&session===token)box.textContent='โหลดรูปไม่ได้';}
  }}
  await Promise.all([worker(),worker(),worker()]);
