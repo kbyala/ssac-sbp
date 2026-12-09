@@ -4,8 +4,8 @@ const CONFIG = {
   profileFolderId: '1HufDunvxpecOzwsi04bNYA0ja_7FiJNG',
   passwordHash: '9c5ccedb3652bbb98260f164dc2cf54c0c8a823ced24290251b5958e16c23f5c'
 };
-const FIELDS = ['id','createdAt','type','prefix','firstName','lastName','birthDate','address','phone','email','lineId','position','affiliation','school','workAddress','workPhone','province','status','note','reviewedAt','consentAt','photoId'];
-const LABELS = ['เลขที่ใบสมัคร','วันที่สมัคร','ประเภทสมาชิก','คำนำหน้า','ชื่อ','นามสกุล','วันเกิด','ที่อยู่ปัจจุบัน','โทรศัพท์','อีเมล','LINE ID','ตำแหน่ง','สังกัด','สถานที่ทำงาน','ที่อยู่ที่ทำงาน','โทรศัพท์ที่ทำงาน','จังหวัด','สถานะ','หมายเหตุผู้ตรวจสอบ','วันที่ตรวจสอบ','วันที่ยินยอม','รหัสไฟล์รูปสมาชิก'];
+const FIELDS = ['id','createdAt','type','prefix','firstName','lastName','birthDate','address','phone','email','lineId','position','affiliation','school','workAddress','workPhone','province','status','note','reviewedAt','consentAt','photoId','gender','photoUrl'];
+const LABELS = ['เลขที่ใบสมัคร','วันที่สมัคร','ประเภทสมาชิก','คำนำหน้า','ชื่อ','นามสกุล','วันเกิด','ที่อยู่ปัจจุบัน','โทรศัพท์','อีเมล','LINE ID','ตำแหน่ง','สังกัด','สถานที่ทำงาน','ที่อยู่ที่ทำงาน','โทรศัพท์ที่ทำงาน','จังหวัด','สถานะ','หมายเหตุผู้ตรวจสอบ','วันที่ตรวจสอบ','วันที่ยินยอม','รหัสไฟล์รูปสมาชิก','เพศ','ลิงก์รูปสมาชิก'];
 function doGet() { return json_({ok:true, service:'SSAC membership API',photoUpload:true}); }
 function json_(value) { return ContentService.createTextOutput(JSON.stringify(value)).setMimeType(ContentService.MimeType.JSON); }
 // GitHub Pages sends a simple text/plain POST; ContentService returns JSON via Google's redirect.
@@ -20,7 +20,17 @@ function doPost(event) {
   } catch(error) { return json_({ok:false,error:error.message||'ไม่สามารถดำเนินการได้'}); }
 }
 // Run once from the Apps Script editor. Existing tabs and rows are preserved.
-function setup() { sheet_(); DriveApp.getFolderById(CONFIG.profileFolderId).getName(); }
+function setup() {
+  const lock=LockService.getScriptLock();lock.waitLock(10000);
+  try {
+    const sheet=sheet_();
+    DriveApp.getFolderById(CONFIG.profileFolderId).getName();
+    const members=rows_(sheet);
+    if(members.length) sheet.getRange(2,24,members.length,1).setValues(members.map(m=>[photoUrl_(m.photoId)]));
+    SpreadsheetApp.flush();
+  } finally {lock.releaseLock();}
+}
+function photoUrl_(id) { return id?'https://drive.google.com/file/d/'+encodeURIComponent(id)+'/view':''; }
 function getCapabilities() { return {photoUpload:true}; }
 function sheet_() {
   const book = SpreadsheetApp.openById(CONFIG.spreadsheetId);
@@ -31,11 +41,11 @@ function sheet_() {
     sheet.setFrozenRows(1);
   }
   const headers = sheet.getRange(1,1,1,LABELS.length).getValues()[0];
-  if(headers.slice(0,21).join('|')===LABELS.slice(0,21).join('|')&&!headers[21]) {
-    sheet.getRange(1,22,1,1).setValues([[LABELS[21]]]).setFontWeight('bold').setBackground('#123e35').setFontColor('#ffffff');
-    headers[21]=LABELS[21];
+  // Append new columns only when the existing schema matches; preserve member data.
+  if(headers.slice(0,21).join('|')!==LABELS.slice(0,21).join('|')||headers.some((h,i)=>h&&h!==LABELS[i])) throw new Error('หัวตารางสมาชิกไม่ตรงกับระบบ กรุณาติดต่อผู้ดูแล');
+  for(let i=21;i<LABELS.length;i++){
+    if(!headers[i]) sheet.getRange(1,i+1,1,1).setValues([[LABELS[i]]]).setFontWeight('bold').setBackground('#123e35').setFontColor('#ffffff');
   }
-  if (headers.join('|') !== LABELS.join('|')) throw new Error('หัวตารางสมาชิกไม่ตรงกับระบบ กรุณาติดต่อผู้ดูแล');
   return sheet;
 }
 function hash_(value) {
@@ -68,7 +78,8 @@ function clean_(value,max) {
 }
 function validate_(input) {
   if(!input||input.consent!==true) throw new Error('กรุณายินยอมให้ใช้ข้อมูลเพื่อจัดการสมาชิก');
-  const data={};
+  const data={gender:clean_(input.gender,20)};
+  if(data.gender&&!['ชาย','หญิง'].includes(data.gender)) throw new Error('เพศไม่ถูกต้อง');
   FIELDS.slice(2,17).forEach(k=>data[k]=clean_(input[k],k.toLowerCase().includes('address')?1000:200));
   ['type','prefix','firstName','lastName','birthDate','address','phone','position','affiliation','school','workAddress','province'].forEach(k=>{if(!data[k]) throw new Error('กรุณากรอกข้อมูลที่จำเป็นให้ครบ');});
   if(!['สามัญ','กิตติมศักดิ์','สมทบ'].includes(data.type)) throw new Error('ประเภทสมาชิกไม่ถูกต้อง');
@@ -99,6 +110,7 @@ function registerMember(input) {
     if(photoBytes){
       photoFile=DriveApp.getFolderById(CONFIG.profileFolderId).createFile(Utilities.newBlob(photoBytes,'image/jpeg',data.id+'.jpg'));
       data.photoId=photoFile.getId();
+      data.photoUrl=photoUrl_(data.photoId);
     }
     try {
       const range=sheet.getRange(sheet.getLastRow()+1,1,1,FIELDS.length);

@@ -39,3 +39,11 @@ test('missing, out-of-folder and shared photos block deletion without losing the
   assert.throws(()=>b.call('deleteMember',[token,id]));assert.equal(file.trashed,false);assert.ok(b.call('listMembers',[token]).some(r=>r.id===id));
  }
 });
+test('gender and Drive links persist; setup backfills legacy links without changing existing fields',()=>{
+ const b=createBackend();b.call('registerMember',[{...valid,gender:'หญิง',photo:smallPhoto}]);
+ const photoId=b.data[1][21];assert.equal(b.data[1][22],'หญิง');assert.equal(b.data[1][23],`https://drive.google.com/file/d/${photoId}/view`);
+ b.data.forEach(row=>row.splice(22));const old=b.data.map(row=>row.slice());
+ b.call('setup');assert.deepEqual(b.data.map(row=>row.slice(0,22)),old);assert.equal(b.data[1][22],undefined);assert.equal(b.data[1][23],`https://drive.google.com/file/d/${photoId}/view`);
+ b.call('setup');assert.equal(b.data.length,2);
+ assert.throws(()=>b.call('registerMember',[{...valid,gender:'bad'}]),/เพศ/);
+});

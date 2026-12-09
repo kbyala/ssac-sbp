@@ -4,7 +4,7 @@ test('สมัครบนมือถือ เข้าหลังบ้า�
  await page.setViewportSize({width:390,height:844});await page.goto('/');
  await expect(page.locator('#demoBanner')).toBeVisible();
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
- await page.selectOption('[name=prefix]','นาย');
+ await page.selectOption('[name=prefix]','นาย');await page.selectOption('[name=gender]','ชาย');
  await page.fill('[name=firstName]','ทดสอบ');await page.fill('[name=lastName]','ระบบ');
  await page.selectOption('#birthDay','1');await page.selectOption('#birthMonth','1');await page.selectOption('#birthYear','2523');await page.fill('[name=address]','บ้านทดสอบ ยะลา');
  const suffix=String(Date.now()).slice(-8);await page.fill('[name=phone]','08'+suffix);await expect(page.locator('[name=email]')).not.toHaveAttribute('required','');
@@ -23,7 +23,7 @@ test('สมัครบนมือถือ เข้าหลังบ้า�
  await page.click('#submitBtn');await expect(page.locator('#success')).toBeVisible();const id=await page.locator('#reference').textContent();expect(id).toMatch(/^SSAC-/);
  await page.click('#navAdmin');await page.fill('#password','wrong');await page.click('#loginForm button');await expect(page.locator('#loginError')).toContainText('ไม่ถูกต้อง');
  await page.fill('#password','123456');await page.click('#loginForm button');await expect(page.locator('#dashboard')).toBeVisible();
- await page.fill('#search',id);await expect(page.locator('#members tr')).toHaveCount(1);await page.locator('[data-member]').click();await expect(page.locator('#detail')).toBeVisible();await expect(page.locator('#adminPhoto img')).toBeVisible();await expect(page.locator('#detailFields')).toContainText('ครูผู้ประสานงาน');await expect(page.locator('#detailFields')).toContainText('1 มกราคม 2523');
+ await page.fill('#search',id);await expect(page.locator('#members tr')).toHaveCount(1);await expect(page.locator('#members img')).toBeVisible();await page.selectOption('#filterProvince','ยะลา');await page.selectOption('#filterAffiliation','สศศ.ยะลา');await page.selectOption('#filterPosition','ครูผู้ประสานงาน');await page.selectOption('#filterGender','หญิง');await expect(page.locator('[data-member]')).toHaveCount(0);await page.selectOption('#filterGender','ชาย');await expect(page.locator('[data-member]')).toHaveCount(1);await page.locator('[data-member]').click();await expect(page.locator('#detail')).toBeVisible();await expect(page.locator('#adminPhoto img')).toBeVisible();await expect(page.locator('#detailFields')).toContainText('ครูผู้ประสานงาน');await expect(page.locator('#detailFields')).toContainText('1 มกราคม 2523');
  await page.selectOption('#reviewStatus','ไม่อนุมัติ');await page.click('#reviewForm [type=submit]');await expect(page.locator('#reviewError')).toContainText('เหตุผล');
  await page.selectOption('#reviewStatus','อนุมัติ');await page.fill('#reviewNote','ตรวจสอบแล้ว');await page.click('#reviewForm [type=submit]');await expect(page.locator('#detail')).not.toBeVisible();await expect(page.locator('#members .badge')).toHaveText('อนุมัติ');
  const download=page.waitForEvent('download');await page.getByRole('button',{name:'↓ ส่งออก CSV'}).click();expect((await download).suggestedFilename()).toBe('ssac-members.csv');
