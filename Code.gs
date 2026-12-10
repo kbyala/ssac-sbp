@@ -1,11 +1,13 @@
 const CONFIG = {
   spreadsheetId: '1Af8RyUS4J7CFW7a2JiuVXU-42cX9u2JpHltSiFENFzU',
-  sheetName: 'สมาชิก',
+  sheetName: 'สมาชิก_ปัจจุบัน',
+  legacySheetName: 'สมาชิก',
   profileFolderId: '1HufDunvxpecOzwsi04bNYA0ja_7FiJNG',
   passwordHash: '9c5ccedb3652bbb98260f164dc2cf54c0c8a823ced24290251b5958e16c23f5c'
 };
-const FIELDS = ['id','createdAt','type','prefix','firstName','lastName','birthDate','address','phone','email','lineId','position','affiliation','school','workAddress','workPhone','province','status','note','reviewedAt','consentAt','photoId','gender','photoUrl'];
-const LABELS = ['เลขที่ใบสมัคร','วันที่สมัคร','ประเภทสมาชิก','คำนำหน้า','ชื่อ','นามสกุล','วันเกิด','ที่อยู่ปัจจุบัน','โทรศัพท์','อีเมล','LINE ID','ตำแหน่ง','สังกัด','สถานที่ทำงาน','ที่อยู่ที่ทำงาน','โทรศัพท์ที่ทำงาน','จังหวัด','สถานะ','หมายเหตุผู้ตรวจสอบ','วันที่ตรวจสอบ','วันที่ยินยอม','รหัสไฟล์รูปสมาชิก','เพศ','ลิงก์รูปสมาชิก'];
+const LEGACY_LABELS = ['เลขที่ใบสมัคร','วันที่สมัคร','ประเภทสมาชิก','คำนำหน้า','ชื่อ','นามสกุล','วันเกิด','ที่อยู่ปัจจุบัน','โทรศัพท์','อีเมล','LINE ID','ตำแหน่ง','สังกัด','สถานที่ทำงาน','ที่อยู่ที่ทำงาน','โทรศัพท์ที่ทำงาน','จังหวัด','สถานะ','หมายเหตุผู้ตรวจสอบ','วันที่ตรวจสอบ','วันที่ยินยอม','รหัสไฟล์รูปสมาชิก','เพศ','ลิงก์รูปสมาชิก'];
+const FIELDS = ["id", "createdAt", "type", "prefix", "firstName", "lastName", "gender", "phone", "lineId", "position", "school", "affiliation", "province", "status", "note", "reviewedAt", "consentAt", "photoId", "photoUrl"];
+const LABELS = ["เลขที่ใบสมัคร", "วันที่สมัคร", "ประเภทสมาชิก", "คำนำหน้า", "ชื่อ", "นามสกุล", "เพศ", "โทรศัพท์", "LINE ID", "ตำแหน่ง", "สถานที่ทำงาน", "สังกัด", "จังหวัด", "สถานะ", "หมายเหตุผู้ตรวจสอบ", "วันที่ตรวจสอบ", "วันที่ยินยอม", "รหัสไฟล์รูปสมาชิก", "ลิงก์รูปสมาชิก"];
 function doGet() { return json_({ok:true, service:'SSAC membership API',photoUpload:true}); }
 function json_(value) { return ContentService.createTextOutput(JSON.stringify(value)).setMimeType(ContentService.MimeType.JSON); }
 // GitHub Pages sends a simple text/plain POST; ContentService returns JSON via Google's redirect.
@@ -19,46 +21,57 @@ function doPost(event) {
     return json_({ok:true,data:handlers[request.method].apply(null,request.args)});
   } catch(error) { return json_({ok:false,error:error.message||'ไม่สามารถดำเนินการได้'}); }
 }
-// Run once from the Apps Script editor. Existing tabs and rows are preserved.
+// Run setup after deploying this version. The original sheet is retained as a backup.
 function setup() {
-  const lock=LockService.getScriptLock();lock.waitLock(10000);
+  const lock=LockService.getScriptLock();lock.waitLock(30000);
   try {
-    const sheet=sheet_();
     DriveApp.getFolderById(CONFIG.profileFolderId).getName();
-    const members=rows_(sheet);
-    if(members.length) sheet.getRange(2,24,members.length,1).setValues(members.map(m=>[photoUrl_(m.photoId)]));
-    members.forEach((member,index)=>{
-      const converted=buddhistBirthDate_(member.birthDate);
-      if(converted!==member.birthDate) sheet.getRange(index+2,7,1,1).setNumberFormat('@').setValues([[converted]]);
-    });
-    SpreadsheetApp.flush();
+    const book=SpreadsheetApp.openById(CONFIG.spreadsheetId);
+    if(book.getSheetByName(CONFIG.sheetName)){sheet_();return;}
+    const legacy=book.getSheetByName(CONFIG.legacySheetName);
+    let converted=[];
+    if(legacy&&legacy.getLastRow()){
+      const width=legacy.getLastColumn();
+      const values=legacy.getRange(1,1,legacy.getLastRow(),width).getDisplayValues();
+      const headers=values[0];
+      if(![21,22,23,24].includes(width)||headers.some((h,i)=>h!==LEGACY_LABELS[i])) throw new Error('หัวตารางเดิมไม่ตรงกับระบบ กรุณาตรวจสอบก่อนย้ายข้อมูล');
+      const ids=new Set();
+      converted=values.slice(1).filter(row=>row.some(v=>v!=='')).map(row=>{
+        if(!row[0]||ids.has(row[0])) throw new Error('เลขที่ใบสมัครเดิมว่างหรือซ้ำ กรุณาตรวจสอบก่อนย้ายข้อมูล');
+        ids.add(row[0]);
+        return LABELS.map(label=>{
+          if(label==='ลิงก์รูปสมาชิก')return photoUrl_(row[headers.indexOf('รหัสไฟล์รูปสมาชิก')]||'');
+          const index=headers.indexOf(label);return index<0?'':row[index];
+        });
+      });
+    }
+    // Build and verify a staging sheet before making it the active database.
+    const staged=book.insertSheet('กำลังย้าย_'+Utilities.getUuid().slice(0,8));
+    try {
+      initializeSheet_(staged);
+      if(converted.length)staged.getRange(2,1,converted.length,FIELDS.length).setNumberFormat('@').setValues(converted.map(row=>row.map(safeCell_)));
+      SpreadsheetApp.flush();
+      const actual=converted.length?staged.getRange(2,1,converted.length,FIELDS.length).getDisplayValues():[];
+      if(JSON.stringify(actual)!==JSON.stringify(converted))throw new Error('ตรวจสอบข้อมูลหลังย้ายไม่ผ่าน');
+      staged.setName(CONFIG.sheetName);
+    } catch(error){book.deleteSheet(staged);throw error;}
   } finally {lock.releaseLock();}
-}
-// Store an explicit Thai Buddhist date as text, preventing Sheets date auto-conversion.
-function buddhistBirthDate_(value) {
-  const match=/^(\d{4})-(\d{2})-(\d{2})$/.exec(value||'');
-  if(!match||Number(match[1])<1900||Number(match[1])>2100) return value;
-  const date=new Date(value+'T00:00:00Z');
-  if(!Number.isFinite(date.getTime())||date.toISOString().slice(0,10)!==value) return value;
-  const months=['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
-  return Number(match[3])+' '+months[Number(match[2])-1]+' '+(Number(match[1])+543);
 }
 function photoUrl_(id) { return id?'https://drive.google.com/file/d/'+encodeURIComponent(id)+'/view':''; }
 function getCapabilities() { return {photoUpload:true}; }
+function initializeSheet_(sheet){
+  sheet.getRange(1,1,1,LABELS.length).setValues([LABELS]).setFontWeight('bold').setBackground('#123e35').setFontColor('#ffffff');
+  sheet.setFrozenRows(1);
+}
 function sheet_() {
-  const book = SpreadsheetApp.openById(CONFIG.spreadsheetId);
-  let sheet = book.getSheetByName(CONFIG.sheetName);
-  if (!sheet) sheet = book.insertSheet(CONFIG.sheetName);
-  if (!sheet.getLastRow()) {
-    sheet.getRange(1,1,1,LABELS.length).setValues([LABELS]).setFontWeight('bold').setBackground('#123e35').setFontColor('#ffffff');
-    sheet.setFrozenRows(1);
+  const book=SpreadsheetApp.openById(CONFIG.spreadsheetId);
+  let sheet=book.getSheetByName(CONFIG.sheetName);
+  if(!sheet){
+    if(book.getSheetByName(CONFIG.legacySheetName))throw new Error('กรุณารัน setup เพื่อย้ายฐานข้อมูลให้ตรงกับฟอร์มปัจจุบัน');
+    sheet=book.insertSheet(CONFIG.sheetName);initializeSheet_(sheet);
   }
-  const headers = sheet.getRange(1,1,1,LABELS.length).getValues()[0];
-  // Append new columns only when the existing schema matches; preserve member data.
-  if(headers.slice(0,21).join('|')!==LABELS.slice(0,21).join('|')||headers.some((h,i)=>h&&h!==LABELS[i])) throw new Error('หัวตารางสมาชิกไม่ตรงกับระบบ กรุณาติดต่อผู้ดูแล');
-  for(let i=21;i<LABELS.length;i++){
-    if(!headers[i]) sheet.getRange(1,i+1,1,1).setValues([[LABELS[i]]]).setFontWeight('bold').setBackground('#123e35').setFontColor('#ffffff');
-  }
+  const headers=sheet.getRange(1,1,1,LABELS.length).getDisplayValues()[0];
+  if(sheet.getLastColumn()!==LABELS.length||headers.join('|')!==LABELS.join('|'))throw new Error('หัวตารางสมาชิกไม่ตรงกับระบบ กรุณาติดต่อผู้ดูแล');
   return sheet;
 }
 function hash_(value) {
@@ -93,18 +106,12 @@ function validate_(input) {
   if(!input||input.consent!==true) throw new Error('กรุณายินยอมให้ใช้ข้อมูลเพื่อจัดการสมาชิก');
   const data={gender:clean_(input.gender,20)};
   if(data.gender&&!['ชาย','หญิง'].includes(data.gender)) throw new Error('เพศไม่ถูกต้อง');
-  FIELDS.slice(2,17).forEach(k=>data[k]=clean_(input[k],k.toLowerCase().includes('address')?1000:200));
+  FIELDS.slice(2,13).forEach(k=>data[k]=clean_(input[k],200));
   ['type','prefix','firstName','lastName','phone','position','affiliation','school','province'].forEach(k=>{if(!data[k]) throw new Error('กรุณากรอกข้อมูลที่จำเป็นให้ครบ');});
   if(!['สามัญ','สมทบ'].includes(data.type)) throw new Error('ประเภทสมาชิกไม่ถูกต้อง');
   if(!['ยะลา','ปัตตานี','นราธิวาส'].includes(data.province)) throw new Error('จังหวัดไม่ถูกต้อง');
-  data.phone=data.phone.replace(/[\s-]/g,''); data.workPhone=data.workPhone.replace(/[\s-]/g,'');
-  if(!/^0\d{8,9}$/.test(data.phone)||(data.workPhone&&!/^0\d{8,9}$/.test(data.workPhone))) throw new Error('หมายเลขโทรศัพท์ไม่ถูกต้อง');
-  data.email=data.email.toLowerCase();
-  if(data.email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email)) throw new Error('อีเมลไม่ถูกต้อง');
-  if(data.birthDate){
-  const date=new Date(data.birthDate+'T00:00:00Z');
-  if(!/^\d{4}-\d{2}-\d{2}$/.test(data.birthDate)||!Number.isFinite(date.getTime())||date.toISOString().slice(0,10)!==data.birthDate||date>new Date()||date.getUTCFullYear()<1900) throw new Error('วันเกิดไม่ถูกต้อง');
-  }
+  data.phone=data.phone.replace(/[\s-]/g,'');
+  if(!/^0\d{8,9}$/.test(data.phone)) throw new Error('หมายเลขโทรศัพท์ไม่ถูกต้อง');
   return data;
 }
 function safeCell_(value) { return /^[=+\-@']/.test(String(value))?"'"+value:value; }
@@ -118,7 +125,7 @@ function registerMember(input) {
   const lock=LockService.getScriptLock(); lock.waitLock(10000);
   try {
     const sheet=sheet_();
-    if(rows_(sheet).some(r=>r.phone===data.phone||(data.email&&r.email.toLowerCase()===data.email))) throw new Error('โทรศัพท์หรืออีเมลนี้มีใบสมัครแล้ว กรุณาติดต่อผู้ดูแล');
+    if(rows_(sheet).some(r=>r.phone===data.phone)) throw new Error('โทรศัพท์นี้มีใบสมัครแล้ว กรุณาติดต่อผู้ดูแล');
     data.id='SSAC-'+Utilities.getUuid().slice(0,8).toUpperCase();
     data.createdAt=new Date().toISOString();data.consentAt=data.createdAt;data.status='รอตรวจสอบ';
     let photoFile=null;
@@ -129,7 +136,7 @@ function registerMember(input) {
     }
     try {
       const range=sheet.getRange(sheet.getLastRow()+1,1,1,FIELDS.length);
-      range.setNumberFormat('@').setValues([FIELDS.map(k=>safeCell_(k==='birthDate'?buddhistBirthDate_(data[k]):data[k]||''))]);
+      range.setNumberFormat('@').setValues([FIELDS.map(k=>safeCell_(data[k]||''))]);
     } catch(error) {
       // Only remove a new upload when the sheet confirms it was not linked.
       if(photoFile){try{if(!rows_(sheet).some(r=>r.photoId===data.photoId))photoFile.setTrashed(true);}catch(cleanupError){console.error('Photo cleanup could not be verified');}}
@@ -149,7 +156,7 @@ function reviewMember(token,id,status,note) {
   try {
     const sheet=sheet_();const index=rows_(sheet).findIndex(r=>r.id===id);
     if(index<0) throw new Error('ไม่พบใบสมัคร');
-    sheet.getRange(index+2,18,1,3).setNumberFormat('@').setValues([[status,safeCell_(note),new Date().toISOString()]]);
+    sheet.getRange(index+2,FIELDS.indexOf('status')+1,1,3).setNumberFormat('@').setValues([[status,safeCell_(note),new Date().toISOString()]]);
     SpreadsheetApp.flush(); return {ok:true};
   } finally {lock.releaseLock();}
 }
