@@ -94,15 +94,17 @@ function validate_(input) {
   const data={gender:clean_(input.gender,20)};
   if(data.gender&&!['ชาย','หญิง'].includes(data.gender)) throw new Error('เพศไม่ถูกต้อง');
   FIELDS.slice(2,17).forEach(k=>data[k]=clean_(input[k],k.toLowerCase().includes('address')?1000:200));
-  ['type','prefix','firstName','lastName','birthDate','address','phone','position','affiliation','school','workAddress','province'].forEach(k=>{if(!data[k]) throw new Error('กรุณากรอกข้อมูลที่จำเป็นให้ครบ');});
-  if(!['สามัญ','กิตติมศักดิ์','สมทบ'].includes(data.type)) throw new Error('ประเภทสมาชิกไม่ถูกต้อง');
+  ['type','prefix','firstName','lastName','phone','position','affiliation','school','province'].forEach(k=>{if(!data[k]) throw new Error('กรุณากรอกข้อมูลที่จำเป็นให้ครบ');});
+  if(!['สามัญ','สมทบ'].includes(data.type)) throw new Error('ประเภทสมาชิกไม่ถูกต้อง');
   if(!['ยะลา','ปัตตานี','นราธิวาส'].includes(data.province)) throw new Error('จังหวัดไม่ถูกต้อง');
   data.phone=data.phone.replace(/[\s-]/g,''); data.workPhone=data.workPhone.replace(/[\s-]/g,'');
   if(!/^0\d{8,9}$/.test(data.phone)||(data.workPhone&&!/^0\d{8,9}$/.test(data.workPhone))) throw new Error('หมายเลขโทรศัพท์ไม่ถูกต้อง');
   data.email=data.email.toLowerCase();
   if(data.email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email)) throw new Error('อีเมลไม่ถูกต้อง');
+  if(data.birthDate){
   const date=new Date(data.birthDate+'T00:00:00Z');
   if(!/^\d{4}-\d{2}-\d{2}$/.test(data.birthDate)||!Number.isFinite(date.getTime())||date.toISOString().slice(0,10)!==data.birthDate||date>new Date()||date.getUTCFullYear()<1900) throw new Error('วันเกิดไม่ถูกต้อง');
+  }
   return data;
 }
 function safeCell_(value) { return /^[=+\-@']/.test(String(value))?"'"+value:value; }

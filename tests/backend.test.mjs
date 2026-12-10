@@ -53,3 +53,8 @@ test('Buddhist birth dates store as text and legacy conversion is idempotent',()
  b.data[1][6]='1980-01-01';b.call('setup');assert.equal(b.data[1][6],'1 มกราคม 2523');b.call('setup');assert.equal(b.data[1][6],'1 มกราคม 2523');
  assert.equal(b.call('buddhistBirthDate_',['2001-02-29']),'2001-02-29');
 });
+test('simplified applications accept omitted retired fields and reject honorary membership',()=>{
+ const b=createBackend();const input={...valid};for(const key of ['birthDate','address','workAddress','workPhone'])delete input[key];
+ b.call('registerMember',[input]);const {token}=b.call('login',['123456']);const member=b.call('listMembers',[token])[0];for(const key of ['birthDate','address','workAddress','workPhone'])assert.equal(member[key],'');
+ assert.throws(()=>b.call('registerMember',[{...input,type:'กิตติมศักดิ์',phone:'0891111111'}]),/ประเภทสมาชิก/);
+});
